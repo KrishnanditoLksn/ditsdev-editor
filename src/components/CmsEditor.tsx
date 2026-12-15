@@ -60,6 +60,8 @@ export default function CmsEditor() {
   const [newCatId, setNewCatId] = useState("");
   const [newCatLabelId, setNewCatLabelId] = useState("");
   const [newCatLabelEn, setNewCatLabelEn] = useState("");
+  const [cvFile, setCvFile] = useState<File | null>(null);
+  const [uploadingCv, setUploadingCv] = useState(false);
   const [syncedTheme, setSyncedTheme] = useState<SyncedTheme>({ light: {}, dark: {} });
   const [nightPreview, setNightPreview] = useState(false);
   const [autoSync, setAutoSync] = useState(true);
@@ -517,6 +519,32 @@ export default function CmsEditor() {
       ...content,
       projectCategories: categories.filter((c) => c.id !== catId),
     });
+  };
+
+  const handleUploadCv = async () => {
+    if (!content || !cvFile) return;
+    setUploadingCv(true);
+    setStatus("Mengunggah file CV (.pdf) ke manuel_dito.dev/public...");
+    try {
+      const fd = new FormData();
+      fd.append("file", cvFile);
+      if (content.meta.cvDownloadName) {
+        fd.append("downloadName", content.meta.cvDownloadName);
+      }
+      const res = await fetch("/api/upload-cv", {
+        method: "POST",
+        body: fd,
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal upload CV");
+      setCvFile(null);
+      await loadContent(false);
+      setStatus(`CV berhasil diganti (${json.cvDownloadName}) ✓`);
+    } catch (err) {
+      setStatus(err instanceof Error ? err.message : "Gagal upload CV");
+    } finally {
+      setUploadingCv(false);
+    }
   };
 
   const tabs: { key: TabKey; label: string; disabled?: boolean }[] = [
@@ -1056,9 +1084,46 @@ export default function CmsEditor() {
         </section>
       )}
 
-      {/* TAB 7: 10 QUOTES & FOOTER */}
+      {/* TAB 7: 10 QUOTES, CV & FOOTER */}
       {tab === "quotes_footer" && (
         <section className="space-y-8">
+          <div className="border border-[var(--rule)] p-5 bg-[var(--surface)] space-y-4">
+            <h2 className="font-serif-ed text-2xl border-b border-[var(--rule-soft)] pb-2">
+              Dynamic CV / Resume PDF Upload
+            </h2>
+            <div className="grid md:grid-cols-2 gap-4 items-end">
+              <div className="space-y-2">
+                <div className="text-xs font-mono-ed text-[var(--muted)]">
+                  FILE AKTIF: <strong>{content.meta.cvFileName || "resume_full_stack_emmanuel_dito.pdf"}</strong>
+                </div>
+                <div className="text-xs font-mono-ed text-[var(--muted)]">
+                  UPDATE TERAKHIR: {content.meta.cvUpdatedAt || "—"}
+                </div>
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  onChange={(e) => setCvFile(e.target.files?.[0] ?? null)}
+                  className="block w-full text-xs border border-[var(--rule)] bg-[var(--bg)] p-2"
+                />
+              </div>
+              <div className="space-y-3">
+                <Field
+                  label="Nama File Saat Diunduh Pengunjung"
+                  value={content.meta.cvDownloadName || ""}
+                  onChange={(v) => updateMeta("cvDownloadName", v)}
+                />
+                <button
+                  type="button"
+                  disabled={!cvFile || uploadingCv}
+                  onClick={handleUploadCv}
+                  className="font-mono-ed text-xs bg-[var(--ink)] text-[var(--bg)] px-4 py-2 hover:bg-[var(--accent)] disabled:opacity-50"
+                >
+                  {uploadingCv ? "UPLOADING..." : "UPLOAD & REPLACE CV PDF"}
+                </button>
+              </div>
+            </div>
+          </div>
+
           <div className="grid md:grid-cols-2 gap-6">
             <div className="border border-[var(--rule)] p-5 bg-[var(--surface)] space-y-4">
               <h2 className="font-serif-ed text-2xl border-b border-[var(--rule-soft)] pb-2">
