@@ -18,6 +18,12 @@ export interface PortfolioMeta {
   experiences: ExperienceItem[];
 }
 
+export interface ProjectCategory {
+  id: string;
+  labelId: string;
+  labelEn: string;
+}
+
 export interface PortfolioProject {
   slug: string;
   kicker: string;
@@ -27,7 +33,7 @@ export interface PortfolioProject {
   year: string;
   stack: string;
   role: string;
-  category: "python" | "kotlin";
+  category: string;
   link: string;
 }
 
@@ -95,5 +101,6 @@ export interface PortfolioContentPayload {
   articles: Record<Lang, EditorialArticle[]>;
   quotes: Record<Lang, EditorialQuote[]>;
   culture: Record<Lang, CultureCollection>;
+  projectCategories?: ProjectCategory[];
   customSections?: Record<Lang, Record<string, CustomSectionContent>>;
 }

@@ -14,6 +14,7 @@ type TabKey =
   | "navbar"
   | "about"
   | "projects"
+  | "categories"
   | "journal"
   | "skills"
   | "love"
@@ -56,6 +57,9 @@ export default function CmsEditor() {
   const [extraCopyKeys, setExtraCopyKeys] = useState<string[]>([]);
   const [newMenuId, setNewMenuId] = useState("");
   const [newMenuLabel, setNewMenuLabel] = useState("");
+  const [newCatId, setNewCatId] = useState("");
+  const [newCatLabelId, setNewCatLabelId] = useState("");
+  const [newCatLabelEn, setNewCatLabelEn] = useState("");
   const [syncedTheme, setSyncedTheme] = useState<SyncedTheme>({ light: {}, dark: {} });
   const [nightPreview, setNightPreview] = useState(false);
   const [autoSync, setAutoSync] = useState(true);
@@ -422,9 +426,47 @@ export default function CmsEditor() {
           { key: "quotes_footer", label: "10 Quotes, CV & Footer" },
         ];
 
+  const categories = content.projectCategories ?? [
+    { id: "kotlin", labelId: "KOTLIN / MOBILE", labelEn: "KOTLIN / MOBILE" },
+    { id: "python", labelId: "PYTHON / ML", labelEn: "PYTHON / ML" },
+  ];
+
+  const handleAddCategory = () => {
+    const cleanId = newCatId
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, "-");
+    if (!cleanId || !newCatLabelId.trim()) return;
+    if (categories.some((cat) => cat.id === cleanId)) {
+      setStatus(`Kategori "${cleanId}" sudah ada.`);
+      return;
+    }
+    const nextCats = [
+      ...categories,
+      {
+        id: cleanId,
+        labelId: newCatLabelId.trim().toUpperCase(),
+        labelEn: (newCatLabelEn.trim() || newCatLabelId.trim()).toUpperCase(),
+      },
+    ];
+    setContent({ ...content, projectCategories: nextCats });
+    setNewCatId("");
+    setNewCatLabelId("");
+    setNewCatLabelEn("");
+    setStatus(`Kategori "${cleanId}" ditambahkan. Klik SAVE CHANGES untuk simpan.`);
+  };
+
+  const handleRemoveCategory = (catId: string) => {
+    setContent({
+      ...content,
+      projectCategories: categories.filter((c) => c.id !== catId),
+    });
+  };
+
   const tabs: { key: TabKey; label: string; disabled?: boolean }[] = [
     { key: "navbar", label: "00 / Navbar & Masthead" },
     ...dynamicSectionTabs,
+    { key: "categories", label: "+ Add Kategori" },
     { key: "automation", label: "⚙ Automation & Schema Sync" },
   ];
 
@@ -646,11 +688,85 @@ export default function CmsEditor() {
                 <TextArea label="Description" value={proj.desc} onChange={(v) => updateProject(idx, "desc", v)} />
                 <div className="grid grid-cols-2 gap-3">
                   <Field label="Year" value={proj.year} onChange={(v) => updateProject(idx, "year", v)} />
-                  <Field label="Category (kotlin/python)" value={proj.category} onChange={(v) => updateProject(idx, "category", v)} />
+                  <div>
+                    <label className="font-mono-ed text-[10px] uppercase tracking-wider text-[var(--muted)] block mb-1">
+                      Category
+                    </label>
+                    <select
+                      value={proj.category}
+                      onChange={(e) => updateProject(idx, "category", e.target.value)}
+                      className="w-full border border-[var(--rule)] bg-[var(--bg)] px-2.5 py-1.5 text-sm outline-none focus:border-[var(--accent)]"
+                    >
+                      {categories.map((cat) => (
+                        <option key={cat.id} value={cat.id}>
+                          {lang === "id" ? cat.labelId : cat.labelEn} ({cat.id})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
                 <Field label="Tech Stack" value={proj.stack} onChange={(v) => updateProject(idx, "stack", v)} />
                 <Field label="Role" value={proj.role} onChange={(v) => updateProject(idx, "role", v)} />
                 <Field label="Repository Link" value={proj.link} onChange={(v) => updateProject(idx, "link", v)} />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* TAB: + ADD KATEGORI */}
+      {tab === "categories" && (
+        <section className="grid md:grid-cols-2 gap-6">
+          <div className="border border-[var(--rule)] p-5 bg-[var(--surface)] space-y-4">
+            <h2 className="font-serif-ed text-2xl border-b border-[var(--rule-soft)] pb-2">
+              + Tambah Kategori Proyek
+            </h2>
+            <Field
+              label="Category Slug / ID (contoh: web, golang, ai)"
+              value={newCatId}
+              onChange={setNewCatId}
+            />
+            <Field
+              label="Label Bahasa Indonesia (contoh: WEB / NEXT.JS)"
+              value={newCatLabelId}
+              onChange={setNewCatLabelId}
+            />
+            <Field
+              label="Label English (opsional, contoh: WEB / NEXT.JS)"
+              value={newCatLabelEn}
+              onChange={setNewCatLabelEn}
+            />
+            <button
+              type="button"
+              onClick={handleAddCategory}
+              className="font-mono-ed text-xs bg-[var(--ink)] text-[var(--bg)] px-4 py-2 hover:bg-[var(--accent)]"
+            >
+              + ADD CATEGORY
+            </button>
+          </div>
+
+          <div className="border border-[var(--rule)] p-5 bg-[var(--surface)] space-y-3">
+            <h2 className="font-serif-ed text-2xl border-b border-[var(--rule-soft)] pb-2">
+              Daftar Kategori Aktif ({categories.length})
+            </h2>
+            {categories.map((cat) => (
+              <div
+                key={cat.id}
+                className="flex items-center justify-between border border-[var(--rule-soft)] bg-[var(--bg)] px-3 py-2.5 text-xs"
+              >
+                <div>
+                  <strong className="font-mono-ed">{cat.id}</strong>
+                  <div className="text-[var(--muted)] mt-0.5">
+                    ID: {cat.labelId} &nbsp;|&nbsp; EN: {cat.labelEn}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveCategory(cat.id)}
+                  className="font-mono-ed text-red-700 hover:underline"
+                >
+                  DELETE
+                </button>
               </div>
             ))}
           </div>
@@ -1040,6 +1156,21 @@ export default function CmsEditor() {
           })()}
         </section>
       )}
+
+      {/* Mobile Sticky Bottom Save Bar */}
+      <div className="md:hidden sticky bottom-0 left-0 right-0 z-30 mt-6 border-t border-[var(--rule)] bg-[var(--bg)] py-3 flex items-center justify-between gap-3">
+        <span className="font-mono-ed text-[10px] text-[var(--muted)]">
+          PALETTE SYNCED ✓
+        </span>
+        <button
+          type="button"
+          disabled={saving}
+          onClick={handleSave}
+          className="font-mono-ed text-xs bg-[var(--ink)] text-[var(--bg)] px-4 py-2 hover:bg-[var(--accent)] disabled:opacity-50"
+        >
+          {saving ? "SAVING..." : "SAVE CHANGES"}
+        </button>
+      </div>
     </div>
   );
 }
