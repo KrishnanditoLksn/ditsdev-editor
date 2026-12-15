@@ -10,6 +10,8 @@ export interface ExperienceItem {
 }
 
 export interface PortfolioMeta {
+  siteTitle?: string;
+  siteDescription?: string;
   brandName: string;
   editionLabel: string;
   email: string;
@@ -24,6 +26,12 @@ export interface ProjectCategory {
   labelEn: string;
 }
 
+export interface ProjectCaseSection {
+  id: string;
+  heading: string;
+  body: string;
+}
+
 export interface PortfolioProject {
   slug: string;
   kicker: string;
@@ -35,6 +43,7 @@ export interface PortfolioProject {
   role: string;
   category: string;
   link: string;
+  sections?: ProjectCaseSection[];
 }
 
 export interface ArticleSection {
@@ -67,6 +76,7 @@ export interface CultureItem {
 }
 
 export interface CultureCollection {
+  sectionTitle?: string;
   kicker: string;
   c1Title: string;
   c2Title: string;

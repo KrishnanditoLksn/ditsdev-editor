@@ -211,11 +211,67 @@ export default function CmsEditor() {
         year: "2026",
         stack: "Next.js, TypeScript",
         role: "Full-Stack Developer",
-        category: "kotlin" as const,
+        category: categories[0]?.id || "kotlin",
         link: "https://github.com",
+        sections: [
+          {
+            id: "proj-overview",
+            heading: lang === "id" ? "01. Ringkasan" : "01. Overview",
+            body: "Deskripsi lengkap studi kasus proyek...",
+          },
+          {
+            id: "proj-outcome",
+            heading: lang === "id" ? "02. Hasil & Pembelajaran" : "02. Outcome",
+            body: "Hasil dan pembelajaran dari proyek ini...",
+          },
+        ],
       },
     ];
     setContent({ ...content, projects: { ...content.projects, [lang]: next } });
+  };
+
+  const updateProjectSection = (
+    projIdx: number,
+    secIdx: number,
+    field: "heading" | "body",
+    val: string
+  ) => {
+    const nextProjects = [...content.projects[lang]];
+    const currentSecs = [...(nextProjects[projIdx].sections ?? [])];
+    currentSecs[secIdx] = { ...currentSecs[secIdx], [field]: val };
+    nextProjects[projIdx] = { ...nextProjects[projIdx], sections: currentSecs };
+    setContent({
+      ...content,
+      projects: { ...content.projects, [lang]: nextProjects },
+    });
+  };
+
+  const addProjectSection = (projIdx: number) => {
+    const nextProjects = [...content.projects[lang]];
+    const currentSecs = [...(nextProjects[projIdx].sections ?? [])];
+    const num = String(currentSecs.length + 1).padStart(2, "0");
+    currentSecs.push({
+      id: `proj-sec-${Date.now()}`,
+      heading: `${num}. ${lang === "id" ? "Bagian Baru" : "New Section"}`,
+      body: lang === "id" ? "Tulis isi detail bagian ini..." : "Write details for this section...",
+    });
+    nextProjects[projIdx] = { ...nextProjects[projIdx], sections: currentSecs };
+    setContent({
+      ...content,
+      projects: { ...content.projects, [lang]: nextProjects },
+    });
+  };
+
+  const removeProjectSection = (projIdx: number, secIdx: number) => {
+    const nextProjects = [...content.projects[lang]];
+    const currentSecs = (nextProjects[projIdx].sections ?? []).filter(
+      (_, i) => i !== secIdx
+    );
+    nextProjects[projIdx] = { ...nextProjects[projIdx], sections: currentSecs };
+    setContent({
+      ...content,
+      projects: { ...content.projects, [lang]: nextProjects },
+    });
   };
 
   const removeProject = (idx: number) => {
@@ -464,7 +520,7 @@ export default function CmsEditor() {
   };
 
   const tabs: { key: TabKey; label: string; disabled?: boolean }[] = [
-    { key: "navbar", label: "00 / Navbar & Masthead" },
+    { key: "navbar", label: "00 / Navbar & Title" },
     ...dynamicSectionTabs,
     { key: "categories", label: "+ Add Kategori" },
     { key: "automation", label: "⚙ Automation & Schema Sync" },
@@ -590,36 +646,106 @@ export default function CmsEditor() {
         ))}
       </nav>
 
-      {/* TAB 1: NAVBAR & MASTHEAD */}
+      {/* TAB 1: NAVBAR, BRAND & TITLES */}
       {tab === "navbar" && (
-        <section className="grid md:grid-cols-2 gap-6">
-          <div className="border border-[var(--rule)] p-5 bg-[var(--surface)] space-y-4">
-            <h2 className="font-serif-ed text-2xl border-b border-[var(--rule-soft)] pb-2">
-              Masthead &amp; Brand (Global)
-            </h2>
-            <Field label="Brand Name" value={content.meta.brandName} onChange={(v) => updateMeta("brandName", v)} />
-            <Field label="Edition Label" value={content.meta.editionLabel} onChange={(v) => updateMeta("editionLabel", v)} />
-            <Field label="Status Work Badge" value={c.statusWork} onChange={(v) => updateCopy("statusWork", v)} />
-            <Field label="Location Badge" value={c.locationBadge} onChange={(v) => updateCopy("locationBadge", v)} />
-            <Field label="Show All Button" value={c.btnShowAll} onChange={(v) => updateCopy("btnShowAll", v)} />
-            <Field label="Theme Toggle Button" value={c.btnInvert} onChange={(v) => updateCopy("btnInvert", v)} />
+        <section className="space-y-6">
+          <div className="grid md:grid-cols-2 gap-6">
+            <div className="border border-[var(--rule)] p-5 bg-[var(--surface)] space-y-4">
+              <h2 className="font-serif-ed text-2xl border-b border-[var(--rule-soft)] pb-2">
+                Website &lt;title&gt;, Brand &amp; Masthead
+              </h2>
+              <Field
+                label="Website Tab Title (<title>)"
+                value={content.meta.siteTitle || ""}
+                onChange={(v) => updateMeta("siteTitle", v)}
+              />
+              <TextArea
+                label="Website Meta Description"
+                value={content.meta.siteDescription || ""}
+                onChange={(v) => updateMeta("siteDescription", v)}
+              />
+              <Field label="Brand Name" value={content.meta.brandName} onChange={(v) => updateMeta("brandName", v)} />
+              <Field label="Edition Label" value={content.meta.editionLabel} onChange={(v) => updateMeta("editionLabel", v)} />
+              <Field label="Status Work Badge" value={c.statusWork} onChange={(v) => updateCopy("statusWork", v)} />
+              <Field label="Location Badge" value={c.locationBadge} onChange={(v) => updateCopy("locationBadge", v)} />
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="Show All Button" value={c.btnShowAll} onChange={(v) => updateCopy("btnShowAll", v)} />
+                <Field label="Theme Toggle Button" value={c.btnInvert} onChange={(v) => updateCopy("btnInvert", v)} />
+              </div>
+            </div>
+
+            <div className="border border-[var(--rule)] p-5 bg-[var(--surface)] space-y-4">
+              <div className="flex justify-between items-center border-b border-[var(--rule-soft)] pb-2">
+                <h2 className="font-serif-ed text-2xl">
+                  Navbar Menu &amp; Visibilitas ({lang.toUpperCase()})
+                </h2>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => handleSyncCode()}
+                  className="font-mono-ed text-[10px] border border-[var(--rule)] px-2.5 py-1 hover:bg-[var(--ink)] hover:text-[var(--bg)]"
+                >
+                  SYNC NAVBAR
+                </button>
+              </div>
+              {(detectedNavKeys.length > 0
+                ? detectedNavKeys
+                : Object.keys(c).filter((k) => k.startsWith("nav"))
+              ).map((navKey) => {
+                const regIdx = registry.findIndex((r) => r.navKey === navKey);
+                const regItem = regIdx >= 0 ? registry[regIdx] : null;
+                return (
+                  <div key={navKey} className="flex items-end gap-2">
+                    <div className="flex-1">
+                      <Field
+                        label={navKey}
+                        value={c[navKey] || ""}
+                        onChange={(v) => updateCopy(navKey, v)}
+                      />
+                    </div>
+                    {regItem && (
+                      <button
+                        type="button"
+                        onClick={() => toggleRegistryItem(regIdx)}
+                        className={`font-mono-ed text-[10px] px-2.5 py-2 border ${
+                          regItem.enabled
+                            ? "bg-[var(--ink)] text-[var(--bg)] border-[var(--ink)]"
+                            : "border-[var(--rule-soft)] text-[var(--muted)]"
+                        }`}
+                      >
+                        {regItem.enabled ? "SHOW" : "HIDE"}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           <div className="border border-[var(--rule)] p-5 bg-[var(--surface)] space-y-4">
             <h2 className="font-serif-ed text-2xl border-b border-[var(--rule-soft)] pb-2">
-              Navbar Tab Labels — Auto-Detected ({lang.toUpperCase()})
+              All Section Titles ({lang.toUpperCase()})
             </h2>
-            {(detectedNavKeys.length > 0
-              ? detectedNavKeys
-              : Object.keys(c).filter((k) => k.startsWith("nav"))
-            ).map((navKey) => (
+            <div className="grid md:grid-cols-3 gap-4">
+              <Field label="01 / About Title" value={c.sec1Title || ""} onChange={(v) => updateCopy("sec1Title", v)} />
+              <Field label="02 / Projects Title" value={c.sec2Title || ""} onChange={(v) => updateCopy("sec2Title", v)} />
+              <Field label="03 / Journal Title" value={c.sec3Title || ""} onChange={(v) => updateCopy("sec3Title", v)} />
+              <Field label="04 / Skills Title" value={c.sec4Title || ""} onChange={(v) => updateCopy("sec4Title", v)} />
               <Field
-                key={navKey}
-                label={navKey}
-                value={c[navKey] || ""}
-                onChange={(v) => updateCopy(navKey, v)}
+                label="05 / Things I Love Title"
+                value={cul.sectionTitle || "Things I Love"}
+                onChange={(v) =>
+                  setContent({
+                    ...content,
+                    culture: {
+                      ...content.culture,
+                      [lang]: { ...cul, sectionTitle: v },
+                    },
+                  })
+                }
               />
-            ))}
+              <Field label="06 / CV & Contact Title" value={c.sec5Title || ""} onChange={(v) => updateCopy("sec5Title", v)} />
+            </div>
           </div>
         </section>
       )}
@@ -708,6 +834,51 @@ export default function CmsEditor() {
                 <Field label="Tech Stack" value={proj.stack} onChange={(v) => updateProject(idx, "stack", v)} />
                 <Field label="Role" value={proj.role} onChange={(v) => updateProject(idx, "role", v)} />
                 <Field label="Repository Link" value={proj.link} onChange={(v) => updateProject(idx, "link", v)} />
+
+                {/* Editable Daftar Isi & Case Study Sections */}
+                <div className="pt-3 mt-2 border-t border-[var(--rule-soft)] space-y-2">
+                  <div className="flex justify-between items-center">
+                    <span className="font-mono-ed text-[11px] text-[var(--accent)]">
+                      DAFTAR ISI &amp; CASE STUDY ({(proj.sections ?? []).length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => addProjectSection(idx)}
+                      className="font-mono-ed text-[10px] border border-[var(--rule)] px-2 py-0.5 hover:bg-[var(--ink)] hover:text-[var(--bg)]"
+                    >
+                      + SECTION
+                    </button>
+                  </div>
+                  {(proj.sections ?? []).map((sec, sIdx) => (
+                    <div
+                      key={sec.id + sIdx}
+                      className="border border-[var(--rule-soft)] bg-[var(--bg)] p-2.5 space-y-2"
+                    >
+                      <div className="flex justify-between items-center">
+                        <span className="font-mono-ed text-[10px] text-[var(--muted)]">
+                          TOC #{sIdx + 1}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeProjectSection(idx, sIdx)}
+                          className="font-mono-ed text-[10px] text-red-700 hover:underline"
+                        >
+                          REMOVE
+                        </button>
+                      </div>
+                      <Field
+                        label="Heading (Daftar Isi)"
+                        value={sec.heading}
+                        onChange={(v) => updateProjectSection(idx, sIdx, "heading", v)}
+                      />
+                      <TextArea
+                        label="Isi / Body"
+                        value={sec.body}
+                        onChange={(v) => updateProjectSection(idx, sIdx, "body", v)}
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
             ))}
           </div>
