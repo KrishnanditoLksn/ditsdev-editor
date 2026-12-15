@@ -1,0 +1,28 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #F4F3EE;
+  --ink: #111111;
+  --muted: #5A5853;
+  --rule: #111111;
+  --rule-soft: #D0CCC3;
+  --accent: #FF3B00;
+  --surface: #EAE8E0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  line-height: 1.5;
+}
+
+.font-serif-ed {
+  font-family: "Instrument Serif", Georgia, serif;
+}
+
+.font-mono-ed {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+}
