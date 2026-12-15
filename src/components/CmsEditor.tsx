@@ -18,7 +18,22 @@ type TabKey =
   | "skills"
   | "love"
   | "quotes_footer"
-  | "automation";
+  | "automation"
+  | `custom:${string}`;
+
+interface SyncedTheme {
+  light: Record<string, string>;
+  dark: Record<string, string>;
+}
+
+const SECTION_TO_TAB: Record<string, TabKey> = {
+  "sec-about": "about",
+  "sec-projects": "projects",
+  "sec-blog": "journal",
+  "sec-skills": "skills",
+  "sec-love": "love",
+  "sec-contact": "quotes_footer",
+};
 
 const BUILTIN_SECTION_IDS = new Set([
   "sec-about",
@@ -41,9 +56,13 @@ export default function CmsEditor() {
   const [extraCopyKeys, setExtraCopyKeys] = useState<string[]>([]);
   const [newMenuId, setNewMenuId] = useState("");
   const [newMenuLabel, setNewMenuLabel] = useState("");
+  const [syncedTheme, setSyncedTheme] = useState<SyncedTheme>({ light: {}, dark: {} });
+  const [nightPreview, setNightPreview] = useState(false);
+  const [autoSync, setAutoSync] = useState(true);
+  const [versionHash, setVersionHash] = useState("");
 
-  const loadContent = async () => {
-    setStatus("Memuat konten & skema...");
+  const loadContent = async (silent = false) => {
+    if (!silent) setStatus("Memuat konten & skema...");
     try {
       const [contentRes, schemaRes] = await Promise.all([
         fetch("/api/content", { cache: "no-store" }),
@@ -59,8 +78,10 @@ export default function CmsEditor() {
         setRegistry(schema.registry || []);
         setDetectedNavKeys(schema.detectedNavKeys || []);
         setExtraCopyKeys(schema.extraCopyKeys || []);
+        if (schema.theme) setSyncedTheme(schema.theme);
+        if (schema.versionHash) setVersionHash(schema.versionHash);
       }
-      setStatus("Siap diedit (Schema Synced)");
+      setStatus(silent ? "Auto-Synced dari perubahan terbaru ✓" : "Siap diedit (Appearance & Schema Synced)");
     } catch (err) {
       setStatus(err instanceof Error ? err.message : "Error memuat konten");
     }
@@ -69,6 +90,39 @@ export default function CmsEditor() {
   useEffect(() => {
     loadContent();
   }, []);
+
+  // Apply live CSS tokens from manuel_dito.dev/src/index.css onto CMS Editor
+  useEffect(() => {
+    const vars = nightPreview ? syncedTheme.dark : syncedTheme.light;
+    const root = document.documentElement;
+    Object.entries(vars).forEach(([key, val]) => {
+      root.style.setProperty(key, val);
+    });
+  }, [syncedTheme, nightPreview]);
+
+  // Auto-watch manuel_dito.dev for UI, CSS, or layout changes
+  useEffect(() => {
+    if (!autoSync) return;
+    const checkChanges = async () => {
+      if (saving) return;
+      try {
+        const res = await fetch("/api/schema", { cache: "no-store" });
+        if (!res.ok) return;
+        const schema = await res.json();
+        if (schema.versionHash && versionHash && schema.versionHash !== versionHash) {
+          await loadContent(true);
+        }
+      } catch {
+        // ignore transient poll errors
+      }
+    };
+    const timer = window.setInterval(checkChanges, 3000);
+    window.addEventListener("focus", checkChanges);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", checkChanges);
+    };
+  }, [autoSync, versionHash, saving]);
 
   const handleSave = async () => {
     if (!content) return;
@@ -346,16 +400,35 @@ export default function CmsEditor() {
     setRegistry(registry.filter((_, i) => i !== idx));
   };
 
-  const tabs: { key: TabKey; label: string }[] = [
-    { key: "navbar", label: "01 / Navbar & Masthead" },
-    { key: "about", label: "02 / About & Dossier" },
-    { key: "projects", label: "03 / Projects" },
-    { key: "journal", label: "04 / Journal" },
-    { key: "skills", label: "05 / Skills" },
-    { key: "love", label: "06 / Things I Love, Films & Songs" },
-    { key: "quotes_footer", label: "07 / 10 Quotes, CV & Footer" },
-    { key: "automation", label: "08 / Automation & Schema Sync" },
+  // Build adaptive tabs directly from live sectionRegistry.json
+  const dynamicSectionTabs: { key: TabKey; label: string; disabled?: boolean }[] =
+    registry.length > 0
+      ? registry.map((entry) => {
+          const mappedTab =
+            SECTION_TO_TAB[entry.id] ?? (`custom:${entry.id}` as TabKey);
+          const rawLabel = c[entry.navKey] || entry.id;
+          return {
+            key: mappedTab,
+            label: entry.enabled ? rawLabel : `${rawLabel} [HIDDEN]`,
+            disabled: !entry.enabled,
+          };
+        })
+      : [
+          { key: "about", label: "About & Dossier" },
+          { key: "projects", label: "Projects" },
+          { key: "journal", label: "Journal" },
+          { key: "skills", label: "Skills" },
+          { key: "love", label: "Things I Love, Films & Songs" },
+          { key: "quotes_footer", label: "10 Quotes, CV & Footer" },
+        ];
+
+  const tabs: { key: TabKey; label: string; disabled?: boolean }[] = [
+    { key: "navbar", label: "00 / Navbar & Masthead" },
+    ...dynamicSectionTabs,
+    { key: "automation", label: "⚙ Automation & Schema Sync" },
   ];
+
+  const activeThemeVars = nightPreview ? syncedTheme.dark : syncedTheme.light;
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
@@ -393,7 +466,25 @@ export default function CmsEditor() {
           </div>
           <button
             type="button"
-            onClick={loadContent}
+            onClick={() => setAutoSync((p) => !p)}
+            className={`font-mono-ed text-xs border border-[var(--rule)] px-3 py-1.5 ${
+              autoSync ? "bg-[var(--ink)] text-[var(--bg)]" : ""
+            }`}
+          >
+            AUTO-SYNC: {autoSync ? "ON" : "OFF"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setNightPreview((p) => !p)}
+            className={`font-mono-ed text-xs border border-[var(--rule)] px-3 py-1.5 ${
+              nightPreview ? "bg-[var(--ink)] text-[var(--bg)]" : ""
+            }`}
+          >
+            THEME: {nightPreview ? "DARK" : "LIGHT"}
+          </button>
+          <button
+            type="button"
+            onClick={() => loadContent(false)}
             className="font-mono-ed text-xs border border-[var(--rule)] px-3 py-1.5 hover:bg-[var(--ink)] hover:text-[var(--bg)]"
           >
             RELOAD
@@ -416,13 +507,28 @@ export default function CmsEditor() {
         </div>
       </header>
 
-      {/* Status Bar */}
-      <div className="border-b border-[var(--rule-soft)] py-2 flex flex-wrap justify-between gap-2 text-xs font-mono-ed text-[var(--muted)]">
+      {/* Status Bar + Live Appearance Mirror Swatches */}
+      <div className="border-b border-[var(--rule-soft)] py-2 flex flex-wrap justify-between items-center gap-2 text-xs font-mono-ed text-[var(--muted)]">
         <span>STATUS: {status}</span>
-        <span className="truncate max-w-full">TARGET: {targetPath}</span>
+        <div className="flex items-center gap-3">
+          <span className="inline-flex items-center gap-1.5">
+            MIRRORED PALETTE:
+            {["--bg", "--ink", "--accent", "--surface"].map((token) => (
+              <span
+                key={token}
+                title={`${token}: ${activeThemeVars[token] || "default"}`}
+                className="inline-block w-3.5 h-3.5 border border-[var(--rule)]"
+                style={{ background: activeThemeVars[token] || `var(${token})` }}
+              />
+            ))}
+          </span>
+          <span className="truncate max-w-xs hidden sm:inline">
+            TARGET: {targetPath}
+          </span>
+        </div>
       </div>
 
-      {/* Section Tabs */}
+      {/* Section Tabs (Adapted from Live sectionRegistry.json) */}
       <nav className="flex gap-1 overflow-x-auto py-3 border-b border-[var(--rule)] mb-6">
         {tabs.map((item) => (
           <button
@@ -432,6 +538,8 @@ export default function CmsEditor() {
             className={`font-mono-ed text-xs whitespace-nowrap px-3 py-1.5 border ${
               tab === item.key
                 ? "bg-[var(--ink)] text-[var(--bg)] border-[var(--ink)]"
+                : item.disabled
+                ? "border-dashed border-[var(--rule-soft)] opacity-50"
                 : "border-transparent hover:border-[var(--rule-soft)]"
             }`}
           >
@@ -859,6 +967,77 @@ export default function CmsEditor() {
                 </div>
               </div>
             )}
+        </section>
+      )}
+      {/* DYNAMIC CUSTOM SECTION TAB */}
+      {tab.startsWith("custom:") && content.customSections && (
+        <section className="border border-[var(--rule)] p-5 bg-[var(--surface)] space-y-4">
+          {(() => {
+            const secId = tab.replace("custom:", "");
+            const secData = content.customSections?.[lang]?.[secId];
+            if (!secData) {
+              return (
+                <p className="text-xs font-mono-ed text-[var(--muted)]">
+                  Belum ada data kustom untuk {secId} ({lang.toUpperCase()}).
+                </p>
+              );
+            }
+            return (
+              <>
+                <h2 className="font-serif-ed text-2xl border-b border-[var(--rule-soft)] pb-2">
+                  Custom Section: {secId} ({lang.toUpperCase()})
+                </h2>
+                <Field
+                  label="Kicker"
+                  value={secData.kicker}
+                  onChange={(v) =>
+                    setContent({
+                      ...content,
+                      customSections: {
+                        ...content.customSections!,
+                        [lang]: {
+                          ...content.customSections![lang],
+                          [secId]: { ...secData, kicker: v },
+                        },
+                      },
+                    })
+                  }
+                />
+                <Field
+                  label="Title"
+                  value={secData.title}
+                  onChange={(v) =>
+                    setContent({
+                      ...content,
+                      customSections: {
+                        ...content.customSections!,
+                        [lang]: {
+                          ...content.customSections![lang],
+                          [secId]: { ...secData, title: v },
+                        },
+                      },
+                    })
+                  }
+                />
+                <TextArea
+                  label="Body"
+                  value={secData.body}
+                  onChange={(v) =>
+                    setContent({
+                      ...content,
+                      customSections: {
+                        ...content.customSections!,
+                        [lang]: {
+                          ...content.customSections![lang],
+                          [secId]: { ...secData, body: v },
+                        },
+                      },
+                    })
+                  }
+                />
+              </>
+            );
+          })()}
         </section>
       )}
     </div>
